@@ -1,0 +1,17 @@
+#!/bin/sh
+# pre-commit 钩子：提交前自动剥离 AIGC 水印。
+#
+# 启用方式（新克隆的仓库需要执行一次）：
+#     git config core.hooksPath .githooks
+#
+# 绕过（确实需要提交带水印的原文时）：
+#     git commit --no-verify
+
+set -e
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+PY=python3
+[ -x ".venv/bin/python" ] && PY=".venv/bin/python"
+
+exec "$PY" scripts/strip_aigc.py --staged
