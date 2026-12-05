@@ -13,12 +13,15 @@
 ## 分层
 
 ```
+L6  控制层（外置总控：出计划、做验收）
 L5  观测与人机闸门
 L4  会话运行时（每 session 一个实例）
 L3  调度与状态机
 L2  能力注册表 + 全局配额账本（全局单例）
 L1  agent 适配层（API / Web / App 三种 driver）
 ```
+
+控制层只往下传「结构化计划」，不直接碰 L1；执行与配额仍由 L2/L3 收口。
 
 ## 本地开发
 
@@ -102,9 +105,38 @@ curl http://127.0.0.1:8000/api/tasks/729e587b...
   SQLite 里是共享的，但统计与状态机不共享。真要多进程需要把账号状态与任务队列也下沉到账本层。
 - **未做鉴权**：定位是本地工具，靠只监听回环地址防护。若要远程访问，先加 token 鉴权再改 host。
 
+## 控制 agent（总控）接入
+
+总控不是进程内的硬编码流程，而是**外置 agent**：系统把目标写成请求文件交给它，它写回结构化计划；
+跑完再把结果交回去验收。总控只决定「做什么」，运行时决定「谁来做、花多少」。详见
+[docs/control-agent.md](docs/control-agent.md)。
+
+契约是 `data/control/<orchestration_id>/` 下的 4 个文件：
+
+| 文件 | 方向 | 内容 |
+| --- | --- | --- |
+| `plan_request.json` | 系统 → 总控 | 目标、可用能力、约束、历史摘要 |
+| `plan.json` | 总控 → 系统 | `steps[]`：step_id / capability / prompt / depends_on / timeout_s |
+| `review_request.json` | 系统 → 总控 | 每步状态、provider、消耗、输出 |
+| `review.json` | 总控 → 系统 | `action`：done / retry / abort |
+
+```bash
+export PYTHONPATH=src
+python -m control.cli submit --goal "调研三家竞品定价并给出结论"
+python -m control.cli show <id> plan-request
+python -m control.cli plan <id> --file plan.json
+python -m control.cli advance <id>          # 接计划 → 跑完 → 等验收
+python -m control.cli review <id> --file review.json
+python -m control.cli advance <id>          # 收尾，phase=done
+```
+
+每条命令都立刻返回，不阻塞等待。安全由校验保证：capability 必须已注册（`shell.exec` 这类直接拒）、
+步数上限 8、重试上限 3 轮、依赖不得成环；总控拿不到 shell、拿不到驱动句柄。换总控实现只需满足
+`ControlAgent.plan()/review()` 协议，调度层不用改。
+
 ## 状态
 
-骨架阶段。数据模型、状态机、配额账本、driver 协议与 HTTP 层已就绪，尚未接入真实 provider。
+骨架阶段。数据模型、状态机、配额账本、driver 协议、HTTP 层与控制层（外部总控接入）已就绪，尚未接入真实 provider。目标级编排可以跑通，但总控目前由人（或会话里的 agent）扮演。
 
 ## MVP 范围
 

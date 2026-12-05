@@ -15,9 +15,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from api.tasks import Jobs, TaskRunner
-from drivers.fake import FakeApiDriver, FakeWebDriver
 from registry.ledger import QuotaLedger
 from registry.registry import ProviderRegistry
+from runtime.bootstrap import build_runtime
 from runtime.session import SessionRuntime
 from runtime.state_machine import StateMachine
 
@@ -56,22 +56,10 @@ class AppState:
 
 
 def build_state(data_dir: Path) -> AppState:
-    """构造默认运行时：装两个 fake driver，便于本地验证链路。"""
-    states = StateMachine()
-    ledger = QuotaLedger(data_dir / "ledger.db")
-    registry = ProviderRegistry(states)
-
-    for driver in (FakeApiDriver(), FakeWebDriver()):
-        registry.register(driver)
-        spec = driver.describe()
-        if spec.quota_spec:
-            ledger.register(driver.provider_id, spec.quota_spec)
-
-    session = SessionRuntime(
-        "web-session", registry, states, ledger, trace_dir=data_dir / "traces"
-    )
-    runner = TaskRunner(session)
-    return AppState(registry, states, ledger, session, runner)
+    """装配 Web 用的运行时：复用 bootstrap 的默认装配，再挂上后台任务队列。"""
+    rt = build_runtime(data_dir, session_id="web-session")
+    runner = TaskRunner(rt.session)
+    return AppState(rt.registry, rt.states, rt.ledger, rt.session, runner)
 
 
 class DispatchRequest(BaseModel):
