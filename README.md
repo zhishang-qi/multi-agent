@@ -61,25 +61,45 @@ uvicorn api.app:app --app-dir src --reload
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/overview` | provider 状态、剩余额度、能力清单、session 统计 |
-| POST | `/api/dispatch` | 派发任务，同步返回 Result |
+| POST | `/api/dispatch` | 提交任务，立即返回 `202` 与 `task_id`，不阻塞 |
+| GET | `/api/tasks/{task_id}` | 查任务状态、阶段、进度百分比、输出、错误 |
+| GET | `/api/tasks?limit=20` | 最近任务列表 |
+| POST | `/api/tasks/{task_id}/cancel` | 取消排队中的任务（执行中无法中断） |
+| GET | `/api/overview` | provider 状态、剩余额度、能力清单、session 统计、队列水位 |
 | GET | `/api/trace?limit=40` | 最近事件流 |
-| GET | `/` | 控制台页面 |
+| GET | `/` | 控制台页面（自动轮询任务进度） |
 
 派发示例：
 
 ```bash
+# 1. 提交，立刻拿到 task_id
 curl -X POST http://127.0.0.1:8000/api/dispatch \
   -H 'Content-Type: application/json' \
   -d '{"capability":"text.generate","prompt":"把这段纪要压成三点"}'
+# => {"task_id":"729e587b...","state":"queued","poll":"/api/tasks/729e587b..."}
+
+# 2. 轮询进度
+curl http://127.0.0.1:8000/api/tasks/729e587b...
+# => {"state":"running","stage":"执行中","percent":60,"terminal":false, ...}
 ```
 
-### 设计取舍
+### 异步派发的取舍
 
-- **同步执行**：当前 dispatch 接口阻塞到任务结束，因为 fake driver 是毫秒级。接入真实 Web/App driver
-  后（分钟级）必须改成「提交返回 task_id + 轮询/SSE 取结果」，否则 HTTP 连接会超时。
+- **为什么异步**：真实 Web/App driver 是分钟级的，同步 dispatch 会撞 HTTP 超时。现在提交与执行解耦，
+  连接只在入队时占用，执行慢只是任务状态推进慢。
+- **进度从 trace 派生，不另造上报系统**：`src/api/tasks.py` 里的 `STAGE_TABLE` 把已有 trace 事件
+  映射成阶段与百分比（`task.received`→10%，`quota.reserved`→30%，`driver.*`→60%，
+  `quota.settled`→85%，`task.finished`→100%）。trace 是唯一事实源，前端展示与日志不会对不上。
+- **worker 默认 1 个，串行执行**：免费额度多路并行会互相触发 429，且「预扣 → 执行 → 结算」本来就是
+  串行语义。要提吞吐应该加等价 provider，而不是加线程。
+- **取消只对排队任务生效**：执行中的任务在别的线程里，无法安全中断，接口如实返回 `409` 而不是假装停了。
+- **任务记录在进程内存**（默认保留 200 条，只淘汰已完成的）。进程重启后队列清空，配额账本仍在
+  SQLite 里，不会丢额度。
+
+### 其他取舍
+
 - **进程内单例**：`AppState` 持有 registry 与 session，多 worker 部署会各持一份内存状态；配额账本在
-  SQLite 里是共享的，但统计与状态机不共享。真要多进程需要把账号状态也下沉到账本层。
+  SQLite 里是共享的，但统计与状态机不共享。真要多进程需要把账号状态与任务队列也下沉到账本层。
 - **未做鉴权**：定位是本地工具，靠只监听回环地址防护。若要远程访问，先加 token 鉴权再改 host。
 
 ## 状态

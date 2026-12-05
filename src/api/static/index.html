@@ -37,16 +37,17 @@
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
   .dot.err { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
 
-  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 18px; }
   .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
   .stat .k { color: var(--muted); font-size: 11px; letter-spacing: .4px; }
   .stat .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-  .grid { display: grid; grid-template-columns: 380px 1fr; gap: 16px; align-items: start; }
-  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } }
+  .grid { display: grid; grid-template-columns: 400px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 1040px) { .grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(3, 1fr); } }
 
   section { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
   section h2 { font-size: 13px; margin: 0 0 12px; color: var(--muted); font-weight: 600; letter-spacing: .5px; }
+  section h2:not(:first-child) { margin-top: 20px; }
 
   .caps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .cap {
@@ -58,7 +59,7 @@
   .cap.on { background: rgba(79,140,255,.16); border-color: var(--accent); color: #cfe0ff; }
 
   textarea {
-    width: 100%; min-height: 78px; resize: vertical; background: var(--panel-2);
+    width: 100%; min-height: 74px; resize: vertical; background: var(--panel-2);
     border: 1px solid var(--border); border-radius: 9px; color: var(--text);
     padding: 10px 12px; font: inherit; outline: none;
   }
@@ -73,16 +74,29 @@
 
   .hint { color: var(--muted); font-size: 11px; margin-top: 8px; }
 
-  .result { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 12px; display: none; }
-  .result.show { display: block; }
-  .result .row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; }
-  .result .row span:first-child { color: var(--muted); }
-  .result pre {
-    margin: 8px 0 0; background: var(--panel-2); border: 1px solid var(--border);
+  /* 当前任务 */
+  .active { margin-top: 14px; border-top: 1px dashed var(--border); padding-top: 12px; display: none; }
+  .active.show { display: block; }
+  .active .head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .active .tid { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); }
+  .pbar { height: 6px; background: #2a303d; border-radius: 4px; overflow: hidden; }
+  .pbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #4f8cff, #38bdf8); transition: width .3s; }
+  .pbar i.done { background: linear-gradient(90deg, #34d399, #38bdf8); }
+  .pbar i.bad { background: linear-gradient(90deg, #fbbf24, #f87171); }
+  .active .stage { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .steps { margin: 10px 0 0; padding: 0; list-style: none; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
+  .steps li { display: flex; gap: 8px; color: var(--muted); padding: 2px 0; }
+  .steps li .e { color: #7f8aa3; flex: 1; }
+  .steps li .s { color: #9aa5c0; }
+  .out {
+    margin: 10px 0 0; background: var(--panel-2); border: 1px solid var(--border);
     border-radius: 8px; padding: 10px; font-size: 12px; white-space: pre-wrap;
     word-break: break-all; color: #cfe0ff; font-family: ui-monospace, Menlo, monospace;
   }
+  .kv { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
+  .kv span:first-child { color: var(--muted); }
 
+  /* provider */
   .providers { display: grid; gap: 10px; }
   .prov { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
   .prov .top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
@@ -99,7 +113,21 @@
   .provcaps { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
   .provcaps span { font-size: 11px; color: #9aa5c0; background: #222837; border-radius: 5px; padding: 1px 7px; }
 
-  .trace { margin-top: 16px; max-height: 340px; overflow-y: auto; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  /* 任务列表 */
+  .tasks { display: grid; gap: 6px; }
+  .task {
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    cursor: pointer; font-size: 12px;
+  }
+  .task:hover { border-color: #39414f; }
+  .task .st { flex: 0 0 66px; font-size: 11px; }
+  .task .cap { flex: 0 0 auto; color: var(--muted); font-size: 11px; background: none; border: none; padding: 0; cursor: inherit; }
+  .task .tx { flex: 1; color: #c3cadb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .task .tm { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* trace */
+  .trace { max-height: 280px; overflow-y: auto; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
   .ev { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(37,42,55,.55); }
   .ev .t { color: #5f6879; flex: 0 0 62px; text-align: right; font-variant-numeric: tabular-nums; }
   .ev .n { flex: 0 0 auto; min-width: 152px; }
@@ -112,7 +140,7 @@
 <body>
 <header>
   <h1>Multi-Agent 控制台</h1>
-  <span class="sub">L2 注册表 · 全局配额账本 · L4 会话运行时</span>
+  <span class="sub">L2 注册表 · 全局配额账本 · L4 异步运行时</span>
   <span class="live"><i class="dot" id="live"></i><span id="liveText">连接中</span></span>
 </header>
 
@@ -122,6 +150,7 @@
   <div class="stat"><div class="k">失败</div><div class="v" id="s-failed" style="color:var(--bad)">–</div></div>
   <div class="stat"><div class="k">降级</div><div class="v" id="s-fallbacks" style="color:var(--warn)">–</div></div>
   <div class="stat"><div class="k">累计消耗</div><div class="v" id="s-consumed">–</div></div>
+  <div class="stat"><div class="k">队列（执行中）</div><div class="v" id="s-queue">–</div></div>
 </div>
 
 <div class="grid">
@@ -130,26 +159,38 @@
     <div class="caps" id="caps"></div>
     <textarea id="prompt" placeholder="输入任务内容，例如：把这周的会议纪要汇总成三点"></textarea>
     <button class="go" id="go">派发</button>
-    <div class="hint">相同输入重复派发会命中幂等缓存，不再消耗额度。</div>
-    <div class="result" id="result">
-      <div class="row"><span>状态</span><span id="r-status">–</span></div>
-      <div class="row"><span>执行 provider</span><span id="r-provider">–</span></div>
-      <div class="row"><span>消耗</span><span id="r-consumed">–</span></div>
-      <div class="row"><span>耗时</span><span id="r-latency">–</span></div>
-      <pre id="r-output"></pre>
+    <div class="hint">提交后立即返回，执行在后台进行；相同输入重复派发命中幂等缓存，不再消耗额度。</div>
+
+    <div class="active" id="active">
+      <div class="head">
+        <span class="tid" id="a-tid">–</span>
+        <span class="badge" id="a-state">–</span>
+      </div>
+      <div class="pbar"><i id="a-bar"></i></div>
+      <div class="stage"><span id="a-stage">排队中</span><span id="a-pct">0%</span></div>
+      <div class="kv"><span>provider</span><span id="a-provider">–</span></div>
+      <div class="kv"><span>消耗 / 耗时</span><span id="a-cost">–</span></div>
+      <ul class="steps" id="a-steps"></ul>
+      <pre class="out" id="a-out" style="display:none"></pre>
     </div>
   </section>
 
   <section>
     <h2>Provider 状态与额度</h2>
     <div class="providers" id="providers"><div class="empty">加载中…</div></div>
-    <h2 style="margin-top:20px">事件流（trace）</h2>
+
+    <h2>最近任务</h2>
+    <div class="tasks" id="tasks"><div class="empty">暂无任务</div></div>
+
+    <h2>事件流（trace）</h2>
     <div class="trace" id="trace"><div class="empty">暂无事件</div></div>
   </section>
 </div>
 
 <script>
 let selectedCap = null;
+let activeId = null;
+let pollTimer = null;
 
 const EVENT_TONE = {
   "task.received": "info", "task.finished": "ok", "task.dedup": "mute",
@@ -161,34 +202,47 @@ const EVENT_TONE = {
   "driver.api.call": "info", "driver.web.call": "info"
 };
 
+const STATE_TONE = {
+  queued: "muted", running: "run", ok: "ok", failed: "bad",
+  needs_human: "human", timeout: "bad", cancelled: "muted"
+};
+const STATE_TEXT = {
+  queued: "排队中", running: "执行中", ok: "成功", failed: "失败",
+  needs_human: "待人工", timeout: "超时", cancelled: "已取消"
+};
+
 function el(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+function fmt(n) { return Number.isInteger(n) ? n : Number(n).toFixed(1); }
 
 function setLive(ok, text) {
-  const d = el("live");
-  d.className = ok ? "dot" : "dot err";
+  el("live").className = ok ? "dot" : "dot err";
   el("liveText").textContent = text;
 }
+
+/* ---------------- overview ---------------- */
 
 async function loadOverview() {
   try {
     const r = await fetch("/api/overview");
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
-    renderStats(d.stats);
+    const s = d.stats, q = d.queue;
+    el("s-dispatched").textContent = s.dispatched;
+    el("s-succeeded").textContent = s.succeeded;
+    el("s-failed").textContent = s.failed;
+    el("s-fallbacks").textContent = s.fallbacks;
+    el("s-consumed").textContent = Number(s.consumed).toFixed(1);
+    el("s-queue").textContent = `${q.queued} (${q.running})`;
     renderCaps(d.capabilities);
     renderProviders(d.providers);
     setLive(true, "已连接");
   } catch (e) {
     setLive(false, "连接失败");
   }
-}
-
-function renderStats(s) {
-  el("s-dispatched").textContent = s.dispatched;
-  el("s-succeeded").textContent = s.succeeded;
-  el("s-failed").textContent = s.failed;
-  el("s-fallbacks").textContent = s.fallbacks;
-  el("s-consumed").textContent = Number(s.consumed).toFixed(1);
 }
 
 function renderCaps(caps) {
@@ -211,13 +265,13 @@ function renderProviders(list) {
   if (!list.length) { box.innerHTML = '<div class="empty">没有注册 provider</div>'; return; }
   box.innerHTML = "";
   list.forEach(p => {
-    const div = document.createElement("div");
-    div.className = "prov";
-    const pct = p.percent === null ? null : p.percent;
+    const pct = p.percent;
     const low = pct !== null && pct < 30;
     const quotaText = p.remaining === null
       ? "额度未知"
       : `${fmt(p.remaining)} / ${p.limit === null ? "∞" : fmt(p.limit)} ${p.unit || ""}`;
+    const div = document.createElement("div");
+    div.className = "prov";
     div.innerHTML = `
       <div class="top">
         <span class="name">${esc(p.display_name)}</span>
@@ -232,13 +286,111 @@ function renderProviders(list) {
   });
 }
 
-function fmt(n) {
-  return Number.isInteger(n) ? n : Number(n).toFixed(1);
+/* ---------------- 任务 ---------------- */
+
+async function loadTasks() {
+  try {
+    const r = await fetch("/api/tasks?limit=8");
+    const d = await r.json();
+    const box = el("tasks");
+    if (!d.tasks.length) { box.innerHTML = '<div class="empty">暂无任务</div>'; return; }
+    box.innerHTML = d.tasks.map(t => `
+      <div class="task" data-id="${esc(t.task_id)}">
+        <span class="st" style="color:var(--${STATE_TONE[t.state] || "muted"})">${STATE_TEXT[t.state] || t.state}</span>
+        <span class="cap">${esc(t.capability)}</span>
+        <span class="tx">${esc(t.prompt) || "（空）"}</span>
+        <span class="tm">${t.elapsed_s}s</span>
+      </div>`).join("");
+    box.querySelectorAll(".task").forEach(node => {
+      node.onclick = () => {
+        activeId = node.dataset.id;
+        pollTask(activeId);
+        startPolling();
+      };
+    });
+  } catch (e) { /* 下一轮重试 */ }
 }
 
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function renderActive(t) {
+  el("active").classList.add("show");
+  el("a-tid").textContent = t.task_id.slice(0, 12) + "…";
+  const badge = el("a-state");
+  badge.textContent = STATE_TEXT[t.state] || t.state;
+  badge.className = "badge tone-" + (STATE_TONE[t.state] || "muted");
+
+  const bar = el("a-bar");
+  bar.style.width = t.percent + "%";
+  bar.className = t.state === "ok" ? "done" : (["failed", "timeout"].includes(t.state) ? "bad" : "");
+
+  el("a-stage").textContent = t.stage;
+  el("a-pct").textContent = t.percent + "%";
+  el("a-provider").textContent = t.provider_id || "–";
+  el("a-cost").textContent = `${fmt(t.consumed)} / ${t.latency_ms} ms`;
+
+  el("a-steps").innerHTML = (t.events || []).map(e =>
+    `<li><span class="t">${((e.elapsed_ms || 0) / 1000).toFixed(2)}s</span>
+         <span class="e">${esc(e.event)}</span>
+         <span class="s">${esc(e.stage || "")}</span></li>`).join("");
+
+  const out = el("a-out");
+  const text = t.output ? JSON.stringify(t.output, null, 2) : (t.error || "");
+  if (text) { out.style.display = "block"; out.textContent = text; }
+  else { out.style.display = "none"; out.textContent = ""; }
 }
+
+async function pollTask(id) {
+  try {
+    const r = await fetch("/api/tasks/" + id);
+    if (!r.ok) return null;
+    const t = await r.json();
+    renderActive(t);
+    return t;
+  } catch (e) { return null; }
+}
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    if (!activeId) return;
+    const t = await pollTask(activeId);
+    if (!t || t.terminal) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      loadOverview();
+      loadTasks();
+      loadTrace();
+    }
+  }, 400);
+}
+
+async function dispatch() {
+  if (!selectedCap) return;
+  const btn = el("go");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/dispatch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ capability: selectedCap, prompt: el("prompt").value })
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      el("active").classList.add("show");
+      el("a-stage").textContent = d.detail || "请求失败";
+      return;
+    }
+    activeId = d.task_id;
+    pollTask(activeId);
+    startPolling();
+    loadTasks();
+  } catch (e) {
+    setLive(false, "派发失败");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---------------- trace ---------------- */
 
 async function loadTrace() {
   try {
@@ -257,45 +409,7 @@ async function loadTrace() {
         <span class="d">${esc(detail)}</span>
       </div>`;
     }).join("");
-  } catch (e) { /* 静默，下一轮重试 */ }
-}
-
-async function dispatch() {
-  if (!selectedCap) return;
-  const btn = el("go");
-  btn.disabled = true;
-  btn.textContent = "执行中…";
-  try {
-    const r = await fetch("/api/dispatch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ capability: selectedCap, prompt: el("prompt").value })
-    });
-    const d = await r.json();
-    const box = el("result");
-    box.classList.add("show");
-    if (!r.ok) {
-      el("r-status").innerHTML = `<span style="color:var(--bad)">${esc(d.detail || "请求失败")}</span>`;
-      el("r-provider").textContent = "–";
-      el("r-consumed").textContent = "–";
-      el("r-latency").textContent = "–";
-      el("r-output").textContent = "";
-    } else {
-      el("r-status").innerHTML = `<span style="color:var(--${d.status === "ok" ? "ok" : "bad"})">${esc(d.status)}</span>`;
-      el("r-provider").textContent = d.provider_id || "–";
-      el("r-consumed").textContent = fmt(d.consumed);
-      el("r-latency").textContent = d.latency_ms + " ms";
-      el("r-output").textContent = d.output ? JSON.stringify(d.output, null, 2)
-        : (d.error_message || "");
-    }
-  } catch (e) {
-    setLive(false, "派发失败");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "派发";
-    loadOverview();
-    loadTrace();
-  }
+  } catch (e) { /* 静默重试 */ }
 }
 
 el("go").onclick = dispatch;
@@ -304,8 +418,10 @@ el("prompt").addEventListener("keydown", e => {
 });
 
 loadOverview();
+loadTasks();
 loadTrace();
 setInterval(loadOverview, 3000);
+setInterval(loadTasks, 3000);
 setInterval(loadTrace, 3000);
 </script>
 </body>
