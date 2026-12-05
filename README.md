@@ -45,9 +45,46 @@ python3 scripts/strip_aigc.py docs/ README.md
 
 确实需要提交带水印原文时用 `git commit --no-verify` 绕过。
 
+## Web 控制台
+
+`src/api/` 提供 HTTP 层，把注册表、配额账本、会话运行时暴露成 API，并附一个单页可视化面板。
+
+```bash
+source .venv/bin/activate
+uvicorn api.app:app --app-dir src --reload
+# 默认监听 http://127.0.0.1:8000，浏览器直接打开即是控制台
+```
+
+默认只监听 127.0.0.1，不对外暴露。
+
+### 接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/overview` | provider 状态、剩余额度、能力清单、session 统计 |
+| POST | `/api/dispatch` | 派发任务，同步返回 Result |
+| GET | `/api/trace?limit=40` | 最近事件流 |
+| GET | `/` | 控制台页面 |
+
+派发示例：
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/dispatch \
+  -H 'Content-Type: application/json' \
+  -d '{"capability":"text.generate","prompt":"把这段纪要压成三点"}'
+```
+
+### 设计取舍
+
+- **同步执行**：当前 dispatch 接口阻塞到任务结束，因为 fake driver 是毫秒级。接入真实 Web/App driver
+  后（分钟级）必须改成「提交返回 task_id + 轮询/SSE 取结果」，否则 HTTP 连接会超时。
+- **进程内单例**：`AppState` 持有 registry 与 session，多 worker 部署会各持一份内存状态；配额账本在
+  SQLite 里是共享的，但统计与状态机不共享。真要多进程需要把账号状态也下沉到账本层。
+- **未做鉴权**：定位是本地工具，靠只监听回环地址防护。若要远程访问，先加 token 鉴权再改 host。
+
 ## 状态
 
-骨架阶段。当前只实现数据模型、状态机、配额账本与 driver 协议，尚未接入真实 provider。
+骨架阶段。数据模型、状态机、配额账本、driver 协议与 HTTP 层已就绪，尚未接入真实 provider。
 
 ## MVP 范围
 

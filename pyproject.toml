@@ -7,10 +7,13 @@ name = "multi-agent-orchestrator"
 version = "0.1.0"
 description = "低成本多 Agent 编排系统"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=7.4"]
+dev = ["pytest>=7.4", "httpx>=0.27"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
