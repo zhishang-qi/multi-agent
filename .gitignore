@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# 运行时数据（配额账本、trace 日志不入库）
+data/
+*.db
+*.db-journal
+*.sqlite3
+traces/
+logs/
+
+# 环境与凭据（绝不入库）
+.env
+.env.*
+*.key
+secrets/
+
+# 系统
+.DS_Store
+.idea/
+.vscode/
