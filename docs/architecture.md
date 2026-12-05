@@ -1,16 +1,3 @@
----
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: 77b2dd10dd021e327768caf4a97396f1_6845d9eaf0bc11f1ba5f525400ffa3eb
-    ReservedCode1: wZeCcBKFKJULD7Sjr7hihm3f41VU43cRwF/HY+c4aWYwIsrBihqemhCcrMopIh6KgwmM5QVB9Ntm2BbVgvXgtVgTtpnf2J75jPI339Jn7frrLD4vj3ScIWZP+w6WuELCRg19p8CIkONULlHpQ2j5dLpzYh5yY/MbYv4o1Jr7aQC3tfSi9eqSeej6xZE=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: 77b2dd10dd021e327768caf4a97396f1_6845d9eaf0bc11f1ba5f525400ffa3eb
-    ReservedCode2: wZeCcBKFKJULD7Sjr7hihm3f41VU43cRwF/HY+c4aWYwIsrBihqemhCcrMopIh6KgwmM5QVB9Ntm2BbVgvXgtVgTtpnf2J75jPI339Jn7frrLD4vj3ScIWZP+w6WuELCRg19p8CIkONULlHpQ2j5dLpzYh5yY/MbYv4o1Jr7aQC3tfSi9eqSeej6xZE=
----
-
-
-
 # 多 Agent 编排系统 —— 设计与状态交接
 
 > 生成时间：2026-12-05 22:40 CST
@@ -330,5 +317,3 @@ Result = {
 ---
 
 *本文档为会话状态快照，可作为新会话的唯一上下文入口。*
-*（内容由AI生成，仅供参考）*
-*（内容由AI生成，仅供参考）*
