@@ -14,7 +14,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from api.control_api import build_control_router
 from api.tasks import Jobs, TaskRunner
+from control.orchestrator import Orchestrator
 from registry.ledger import QuotaLedger
 from registry.registry import ProviderRegistry
 from runtime.bootstrap import build_runtime
@@ -47,19 +49,30 @@ class AppState:
         ledger: QuotaLedger,
         session: SessionRuntime,
         runner: TaskRunner,
+        orchestrator: Orchestrator,
     ) -> None:
         self.registry = registry
         self.states = states
         self.ledger = ledger
         self.session = session
         self.runner = runner
+        self.orchestrator = orchestrator
 
 
 def build_state(data_dir: Path) -> AppState:
-    """装配 Web 用的运行时：复用 bootstrap 的默认装配，再挂上后台任务队列。"""
+    """装配 Web 用的运行时：复用 bootstrap 的默认装配，再挂上任务队列与编排器。
+
+    编排器与后台队列共用同一个 SessionRuntime：两条入口执行的是同一套调度，
+    区别只是一个任务、还是一个带依赖的步骤序列。
+    """
     rt = build_runtime(data_dir, session_id="web-session")
     runner = TaskRunner(rt.session)
-    return AppState(rt.registry, rt.states, rt.ledger, rt.session, runner)
+    orchestrator = Orchestrator(
+        rt.session,
+        root=Path(data_dir) / "control",
+        capabilities=rt.capabilities(),
+    )
+    return AppState(rt.registry, rt.states, rt.ledger, rt.session, runner, orchestrator)
 
 
 class DispatchRequest(BaseModel):
@@ -82,6 +95,10 @@ def create_app(
 
     def engine() -> AppState:
         return app.state.engine
+
+    # ------------------------------------------------------------ 目标编排
+    # 控制层接口单独成模块，这里只把它挂到同一个实例上
+    app.include_router(build_control_router(lambda: engine().orchestrator))
 
     # ------------------------------------------------------------ 只读
 

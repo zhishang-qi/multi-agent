@@ -72,6 +72,51 @@ uvicorn api.app:app --app-dir src --reload
 | GET | `/api/trace?limit=40` | 最近事件流 |
 | GET | `/` | 控制台页面（自动轮询任务进度） |
 
+### 目标级编排接口
+
+单任务是「一个能力、一次调用」，目标级编排是「一句话目标 → 多步有依赖的执行」。这一层把
+`src/control/` 的四个契约文件原样暴露成 HTTP，于是浏览器、脚本、外部强 agent 都能当控制 agent：
+系统出材料、控制方回计划、系统执行、控制方验收。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/orchestration` | 提交目标，返回 `orchestration_id` 与 `plan_request`（出计划要的材料） |
+| GET | `/api/orchestration?limit=20` | 最近编排列表 |
+| GET | `/api/orchestration/{id}` | 进度概览：阶段、步骤状态、消耗、日志尾部 |
+| GET | `/api/orchestration/{id}/state` | 完整状态（含步骤输出与完整日志） |
+| GET | `/api/orchestration/{id}/plan-request` | 出计划材料（目标、可用能力、步数上限、计划模板） |
+| PUT | `/api/orchestration/{id}/plan` | 回填计划，先校验后落盘；不合规返回 `422` |
+| GET | `/api/orchestration/{id}/review-request` | 验收材料（各步骤结果、剩余轮次） |
+| PUT | `/api/orchestration/{id}/review` | 回填验收结论：`done` / `retry` / `abort` |
+| POST | `/api/orchestration/{id}/advance` | 推进一步：接计划 / 跑就绪步骤 / 接验收 |
+
+页面底部的「目标级编排」面板就是这套接口的可视化版本：填目标 → 改模板里的计划 → 提交并推进 →
+跑完给验收结论。
+
+编排示例：
+
+```bash
+# 1. 提交目标，拿到出计划要的材料
+curl -X POST http://127.0.0.1:8000/api/orchestration \
+  -H 'Content-Type: application/json' \
+  -d '{"goal":"把这周的会议纪要汇总成三点"}'
+
+# 2. 回填计划（capability 必须来自 plan_request 里的 capability_must_exist）
+curl -X PUT http://127.0.0.1:8000/api/orchestration/<id>/plan \
+  -H 'Content-Type: application/json' \
+  -d '{"steps":[{"step_id":"sum","capability":"text.summarize","prompt":"压缩纪要"},
+                {"step_id":"gen","capability":"text.generate","prompt":"写成三点","depends_on":["sum"]}]}'
+
+# 3. 推进到待验收，再给结论
+curl -X POST http://127.0.0.1:8000/api/orchestration/<id>/advance
+curl -X PUT  http://127.0.0.1:8000/api/orchestration/<id>/review \
+  -H 'Content-Type: application/json' -d '{"action":"done"}'
+curl -X POST http://127.0.0.1:8000/api/orchestration/<id>/advance
+```
+
+两步足够走完：`planning → running → reviewing → done`。阶段不对的写操作返回 `409`，
+计划不合规返回 `422` 且不落盘——半份计划被推进比不跑更糟。
+
 派发示例：
 
 ```bash

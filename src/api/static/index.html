@@ -187,6 +187,40 @@
   </section>
 </div>
 
+<section style="margin-top:16px">
+  <h2>目标级编排</h2>
+  <textarea id="goal" placeholder="输入目标，例如：把这三份材料整理成一份汇报稿，并核对里面的数字"></textarea>
+  <button class="go" id="goal-go">提交目标</button>
+  <div class="hint">提交后系统给出「出计划」的材料，确认计划后逐步推进：出计划 → 执行 → 验收。</div>
+
+  <div id="orch" style="display:none; margin-top:16px; border-top:1px dashed var(--border); padding-top:14px;">
+    <div class="head" style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+      <span class="tid" id="o-id">–</span>
+      <span class="badge" id="o-phase">–</span>
+      <span class="tid" id="o-counts"></span>
+    </div>
+
+    <div class="kv"><span>计划（JSON，可编辑）</span><span id="o-goal"></span></div>
+    <textarea id="plan" style="min-height:170px; margin-top:6px; font-family: ui-monospace, Menlo, monospace; font-size:12px;"></textarea>
+    <div style="display:flex; gap:8px;">
+      <button class="go" id="plan-go">提交计划并推进</button>
+      <button class="go" id="adv-go" style="background:#2a3242;">推进（advance）</button>
+    </div>
+
+    <div id="review-wrap" style="display:none; margin-top:12px;">
+      <div class="hint">步骤已跑完，给个验收结论：</div>
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <button class="go" id="rv-done" style="background:#146c4a;">通过（done）</button>
+        <button class="go" id="rv-retry" style="background:#7a5a12;">重跑失败步骤（retry）</button>
+        <button class="go" id="rv-abort" style="background:#7a1f1f;">中止（abort）</button>
+      </div>
+    </div>
+
+    <ul class="steps" id="o-steps"></ul>
+    <pre class="out" id="o-msg" style="display:none"></pre>
+  </div>
+</section>
+
 <script>
 let selectedCap = null;
 let activeId = null;
@@ -411,6 +445,131 @@ async function loadTrace() {
     }).join("");
   } catch (e) { /* 静默重试 */ }
 }
+
+/* ---------------- 目标级编排 ---------------- */
+
+let orchId = null;
+
+const PHASE_TEXT = {
+  planning: "待出计划", running: "执行中", reviewing: "待验收",
+  done: "已完成", aborted: "已中止", failed: "失败"
+};
+const PHASE_TONE = {
+  planning: "muted", running: "run", reviewing: "warn",
+  done: "ok", aborted: "muted", failed: "bad"
+};
+const STEP_COLOR = { ok: "ok", failed: "bad", skipped: "warn", pending: "muted" };
+
+function orchMsg(text) {
+  const box = el("o-msg");
+  if (!text) { box.style.display = "none"; box.textContent = ""; return; }
+  box.style.display = "block";
+  box.textContent = text;
+}
+
+function renderOrch(o) {
+  el("orch").style.display = "block";
+  if (o.id) orchId = o.id;
+  if (orchId) el("o-id").textContent = orchId.slice(0, 12) + "…";
+  if (o.goal) el("o-goal").textContent = o.goal;
+
+  const badge = el("o-phase");
+  badge.textContent = PHASE_TEXT[o.phase] || o.phase;
+  badge.className = "badge tone-" + (PHASE_TONE[o.phase] || "muted");
+
+  const c = o.counts || {};
+  el("o-counts").textContent =
+    `ok ${c.ok || 0} · failed ${c.failed || 0} · skipped ${c.skipped || 0} · 待跑 ${c.pending || 0}`;
+
+  el("o-steps").innerHTML = (o.steps || []).map(s => `
+    <li>
+      <span class="t">${esc(s.provider_id || "–")}</span>
+      <span class="e">${esc(s.step_id)} · ${esc(s.capability)}${s.error ? " · " + esc(s.error) : ""}</span>
+      <span class="s" style="color:var(--${STEP_COLOR[s.status] || "muted"})">${esc(s.status)}</span>
+    </li>`).join("");
+
+  el("review-wrap").style.display = o.phase === "reviewing" ? "block" : "none";
+}
+
+async function submitGoal() {
+  const goal = el("goal").value.trim();
+  if (!goal) { orchMsg("目标不能为空"); return; }
+  const btn = el("goal-go");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/orchestration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ goal })
+    });
+    const d = await r.json();
+    if (!r.ok) { el("orch").style.display = "block"; orchMsg(d.detail || "提交失败"); return; }
+    orchId = d.orchestration_id;
+    el("plan").value = d.plan_request && d.plan_request.plan_schema
+      ? JSON.stringify(d.plan_request.plan_schema, null, 2) : "";
+    renderOrch({ id: d.orchestration_id, goal: d.goal, phase: d.phase, counts: {}, steps: [] });
+    orchMsg("已创建编排，计划模板已填入下方；改成真实步骤后提交。");
+  } catch (e) {
+    setLive(false, "提交失败");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function submitPlan() {
+  if (!orchId) { orchMsg("先提交目标"); return; }
+  let plan;
+  try {
+    plan = JSON.parse(el("plan").value);
+  } catch (e) {
+    orchMsg("计划不是合法 JSON：" + e.message);
+    return;
+  }
+  const r = await fetch(`/api/orchestration/${orchId}/plan`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(plan)
+  });
+  const d = await r.json();
+  if (!r.ok) { orchMsg(d.detail || "计划被拒"); return; }
+  orchMsg("计划已接受：" + (d.accepted_steps || []).join(", "));
+  advanceOrch();
+}
+
+async function advanceOrch() {
+  if (!orchId) { orchMsg("先提交目标"); return; }
+  const r = await fetch(`/api/orchestration/${orchId}/advance`, { method: "POST" });
+  const d = await r.json();
+  if (!r.ok) { orchMsg(d.detail || "推进失败"); return; }
+  renderOrch(d);
+  if (d.phase === "reviewing") {
+    orchMsg("步骤已跑完，请给验收结论；有失败步骤可以重跑。");
+  } else if (d.terminal) {
+    orchMsg("编排结束：" + (PHASE_TEXT[d.phase] || d.phase));
+    loadOverview(); loadTasks(); loadTrace();
+  } else {
+    orchMsg("");
+  }
+}
+
+async function sendReview(action) {
+  if (!orchId) { orchMsg("先提交目标"); return; }
+  const r = await fetch(`/api/orchestration/${orchId}/review`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, steps: [] })
+  });
+  const d = await r.json();
+  if (!r.ok) { orchMsg(d.detail || "验收被拒"); return; }
+  advanceOrch();
+}
+
+el("goal-go").onclick = submitGoal;
+el("plan-go").onclick = submitPlan;
+el("adv-go").onclick = advanceOrch;
+el("rv-done").onclick = () => sendReview("done");
+el("rv-retry").onclick = () => sendReview("retry");
+el("rv-abort").onclick = () => sendReview("abort");
 
 el("go").onclick = dispatch;
 el("prompt").addEventListener("keydown", e => {
